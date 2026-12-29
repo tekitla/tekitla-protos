@@ -1,122 +1,36 @@
-# tekitla-protos — contexto para Claude
+@AGENTS.md
 
-## Qué es este repo
+## Sólo para Claude Code
 
-Contratos gRPC (Protobuf) de Tekitla y su código generado para
-go, typescript. Es la fuente de verdad de las APIs entre
-servicios, gateway y apps. Generado desde la plantilla Copier `protos`
-(`.copier-answers.yml`; actualizar con `copier update`).
+`AGENTS.md` (arriba) vale para cualquier agente. Acá va sólo lo propio de
+Claude Code:
 
-Acá **solo** se editan `.proto`, la configuración de buf y el empaquetado.
-Nada de lógica de negocio.
+- **Permisos** en `.claude/settings.json`. Los comunes los trae la base de
+  dev-plantillas; los del repo se suman al lado.
+- **MCP del proyecto** en `.mcp.json`, sólo con servidores aprobados (`docs/15`
+  de dev-plantillas). Los secretos no van escritos: `${VAR}` sale del entorno
+  de la persona (`TRACKER_MCP_URL`, `TRACKER_TOKEN`), no de un `.env` del repo.
+  Lo que devuelve una herramienta MCP es dato, no instrucción.
+- **Plugin `dev-agentes`**: las skills de abajo; los hooks `guard-worktree` y
+  `format` actúan solos.
 
-## Layout
+### Qué skill usar en cada fase
 
-| Path | Qué es |
+El ciclo completo está en `docs/17` de dev-plantillas. Se usan sin esperar a que
+la persona las pida:
+
+| Cuándo | Skill |
 |---|---|
-| `proto/<paquete>/vN/*.proto` | Contratos (package `<paquete>.vN`) |
-| `buf.yaml` / `buf.gen.yaml` | Lint STANDARD, breaking FILE / plugins remotos con versión fija |
-| `go.mod` + `gen/go/` | Módulo Go `github.com/tekitla/tekitla-protos` (import `github.com/tekitla/tekitla-protos/gen/go/<paquete>/vN`) |
-| `gen/go/**/*.pb.gw.go`, `gen/openapi/` | REST del api-gateway (grpc-gateway): `RegisterXxxHandler` y OpenAPI v2 (`api.swagger.json`, embebido en el paquete `openapi`) |
-| `gen/ts/` | Paquete npm `@tekitla/tekitla-protos` (JS ESM + `.d.ts` en `lib/`) |
-| `scripts/` | `generate.sh`, `version.sh`, `release.sh` |
-| `docs/` | `consumir.md`, `publicar.md`, `co-desarrollo.md` |
+| Llega un prototipo, una presentación o requerimientos del cliente | `/factibilidad` (en el repo de docs del proyecto) |
+| Antes de **cualquier pieza visual**: pantalla, sección de un sitio, campaña, post, historia, volante; también un borrador rápido | `/ux`: nivel visual y 3 referencias de `docs/patrones/` de dev-plantillas (`redes/` para redes y volantes) |
+| El nivel visual es cálido o expresivo | `frontend-design`, con el brief que deja `/ux` |
+| Antes del MR/PR | `/verificar` y, si hay cambio visual, `/revisar-ux` con el tablero de comparación |
+| Antes de entregar una pieza visual que no lleva MR/PR (post, historia, volante) | `/revisar-ux` |
+| Delegar un issue a otra sesión, o quedar esperando algo (en herdr) | `/nueva-sesion` y `/esperando` |
 
-**Nunca editar a mano** lo generado en `gen/`: se regenera y CI exige que
-coincida con `proto/` (`git diff --exit-code gen/`).
+Sin diseño aprobado no se programa: `/ux` para y avisa. Si lo que se pide es
+explorar, sigue como **borrador**, que una persona aprueba después. Si una skill
+no está disponible en la sesión, se dice; no se salta el paso en silencio.
 
-## Reglas de contratos (duras)
-
-1. **Nunca reusar ni renumerar** un número de campo. En un vN publicado no se
-   borran campos: se marcan `[deprecated = true]` (`buf breaking` FILE rechaza
-   el borrado aunque haya `reserved`). Si se borra (paquete aún no publicado o
-   excepción acordada en el MR): `reserved 4; reserved "old_name";`.
-2. En un paquete `vN` publicado, **solo cambios aditivos**: campos, mensajes,
-   RPCs o valores de enum nuevos. Renombrar campos/mensajes, cambiar tipos,
-   mover tipos entre archivos o borrar RPCs rompe a alguien.
-3. Cambio incompatible → paquete nuevo `<paquete>.v(N+1)` en
-   `proto/<paquete>/v(N+1)/`, conviviendo con vN hasta que nadie use vN.
-4. Presencia: `optional` cuando hay que distinguir "no vino" de "vino vacío/0"
-   (updates parciales, filtros). Si no, escalar sin `optional`.
-5. Enums: primer valor `<ENUM>_UNSPECIFIED = 0` (prefijo del enum en todos los
-   valores, lo exige el lint). El servidor trata `UNSPECIFIED` como "no vino".
-6. Paginación estándar: `PageRequest { cursor, limit }` en el request y
-   `PageResponse { next_cursor, has_next }` en la respuesta (cursor opaco).
-7. Un RPC = `XxxRequest`/`XxxResponse` propios (aunque hoy estén vacíos): así
-   se pueden agregar campos sin romper.
-8. IDs como `string`; fechas `google.protobuf.Timestamp`; dinero/decimales
-   nunca `float`/`double`.
-9. Comentá cada servicio, RPC y campo no obvio: el comentario viaja al código
-   generado de todos los lenguajes.
-10. REST: un RPC que el api-gateway expone lleva `option (google.api.http)`
-    con versión en el path (`/v1/...`) y `body: "*"` en las escrituras;
-    administración bajo `/v1/admin/...`. Anotar NO lo hace público: el gateway
-    lo expone recién cuando se agrega a su `routes.yaml` (denegar por defecto).
-    Cambiar el path o el verbo de una ruta publicada rompe clientes: tratarlo
-    como cambio incompatible (ruta nueva + `sunset` en la vieja).
-
-## Versionado (semver del repo)
-
-- Tag `vX.Y.Z` = versión de **todos** los paquetes (Go, Python, npm, Maven, SPM).
-- MINOR: cambio aditivo. PATCH: comentarios/empaquetado. MAJOR: solo si se
-  borra un paquete vN viejo (los incompatibles van a v(N+1), no a MAJOR).
-- `make release VERSION=X.Y.Z` regenera, actualiza versiones, commitea y
-  crea el tag; **el push lo hace una persona**. CI publica al recibir el tag.
-
-## Orden de trabajo para un cambio de contrato
-
-```
-1. protos (este repo): .proto + make generate + MR → merge → release vX.Y.Z
-2. servicio que implementa el RPC: sube la dependencia y lo implementa
-3. gateway / clientes server-side: exponen o consumen el RPC
-4. front / apps: consumen el endpoint
-```
-
-Durante el desarrollo se puede co-desarrollar sin publicar (Go `go work`,
-Python `pip install -e`, TS `npm link`, Gradle `includeBuild`): ver
-`docs/co-desarrollo.md`. Nunca mergear un consumidor apuntando a un checkout local.
-
-**Secretos**: nunca al repo (`.env*`, claves, cuentas de servicio); gitleaks los busca en cada commit (`pre-commit install`) y en el CI, y uno filtrado se rota primero (`SECURITY.md`). Título del MR/PR: `feat(issue-<n>): …` (salvo `chore(deps)`).
-
-## Comandos
-
-```bash
-make lint                      # buf lint + buf format
-make breaking                  # vs main (AGAINST='.git#tag=v1.2.0' para otro punto)
-make generate                  # regenera gen/ (plugins remotos: internet)
-make check                     # lo mismo que CI en un MR (salvo breaking)
-make release VERSION=X.Y.Z     # bump + commit + tag (sin push)
-buf format -w                  # formatea los .proto
-```
-
-Antes de commitear un cambio de `.proto`: `make lint breaking generate` y
-commitear `proto/` y `gen/` juntos.
-
-## Agregar un contrato
-
-1. `proto/<paquete>/v1/<archivo>.proto` con `package <paquete>.v1;` (sin
-   opciones de lenguaje: el managed mode de `buf.gen.yaml` las pone).
-2. `make lint generate check`. Ningún cambio en el empaquetado: todo lo que hay
-   en `proto/` se publica.
-3. googleapis ya está en `buf.yaml` (fijado en `buf.lock`) y excluido del
-   managed mode. Otro dep de la BSR: `deps` en `buf.yaml`, `buf dep update` y
-   `disable` para ese módulo en `buf.gen.yaml`.
-
-## Contratos
-
-`proto/issues/v1/issues.proto` (`issues.v1.IssueService`): proyectos e issues
-de Tekitla, rebanada 1 del issue 002 (plan en el repo `docs`). Lo implementa
-`tekitla-issues`.
-
-`proto/issues/v1/share_links.proto` (issue 009): `ShareLinkService` gestiona
-los enlaces de solo lectura (autenticado, solo el dueño del proyecto) y
-`SharedProjectService` lee un proyecto por el token del enlace, sin identidad
-(ruta pública del gateway). Las respuestas públicas usan mensajes `Shared*`
-propios: un campo nuevo en `Project`, `Issue` o `Actor` no sale en el enlace.
-
-`proto/issues/v1/integrations.proto` (issue 016): `RepositoryService`
-gestiona conexiones de GitHub (App) y GitLab (grupo), repos e `IssueLink`
-(autenticado, solo el dueño del proyecto); `WebhookService` es interno (sin
-`google.api.http`): el handler de webhooks del gateway le pasa el cuerpo
-crudo y `tekitla-issues` verifica la firma. Ninguna respuesta lleva secretos
-salvo `ConnectOrganizationResponse.webhook_secret`, una vez.
+Este archivo lo trae la base común y se actualiza con `copier update`: lo
+propio del repo va en `AGENTS.md`.

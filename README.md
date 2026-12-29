@@ -60,7 +60,7 @@ Requisitos: `buf` 1.71+ y bash; Go 1.25+; Node 24+.
 
 ## Documentación
 
-- `CLAUDE.md`: reglas de contratos, versionado y orden de trabajo.
+- `AGENTS.md`: reglas de contratos, versionado y orden de trabajo.
 - `docs/consumir.md`: cómo usar los paquetes desde cada lenguaje.
 - `docs/publicar.md`: cómo sacar una versión y qué publica CI.
 - `docs/co-desarrollo.md`: probar un cambio de contrato sin publicar.
