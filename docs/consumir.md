@@ -30,7 +30,7 @@ token de solo lectura a este repo.
 
 Servicio generado con la plantilla `go-grpc-service`: responder
 `protos_module=github.com/tekitla/tekitla-protos` y seguir la sección "Protos" de su
-`CLAUDE.md`: importar `github.com/tekitla/tekitla-protos/gen/go/issues/v1` y
+`AGENTS.md`: importar `github.com/tekitla/tekitla-protos/gen/go/issues/v1` y
 borrar `proto/`, `gen/`, `buf.yaml` y `buf.gen.yaml` del servicio (el ejemplo
 `ItemService` de la plantilla). No pueden convivir los dos: protobuf-go entra en
 pánico si dos paquetes registran el mismo paquete `issues.v1`.
@@ -44,7 +44,7 @@ rutas en `gen/openapi/api.swagger.json` (paquete Go
 
 Gateway generado con la plantilla `api-gateway`: responder
 `protos_module=github.com/tekitla/tekitla-protos` y seguir "Pasar al repo de protos" de su
-`CLAUDE.md` (cambiar los imports de `gen/go/example/v1` y `gen/openapi`). Cada
+`AGENTS.md` (cambiar los imports de `gen/go/example/v1` y `gen/openapi`). Cada
 RPC nuevo se expone recién al agregarlo a su `routes.yaml`.
 
 Clientes web/móviles tipados: generarlos desde el OpenAPI (p. ej.

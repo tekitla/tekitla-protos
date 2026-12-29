@@ -1,5 +1,5 @@
 # Respuestas de Copier: NO editar a mano. Las usa `copier update`.
-_commit: v0.3.0
+_commit: v0.5.0
 _src_path: gh:dev-plantillas/template-protos
 ci_provider: github
 docs_repo: ''
@@ -13,3 +13,4 @@ module_path: github.com/tekitla/tekitla-protos
 npm_package: '@tekitla/tekitla-protos'
 org_name: tekitla
 repo_name: tekitla-protos
+tracker_mcp: false
